@@ -4,50 +4,56 @@ from typing import get_args
 
 from pydantic import BaseModel, ValidationError
 
-from tool_cost import ModelName, ERROR_CODES
+from tool_cost import ERROR_CODES, ModelName
 
 DATA_FILE = Path(__file__).parent / "data" / "cost.csv"
-SUCCESS_STATUS = "ok"
+SUCCESS_STATUS = "ok"  # Assumption: confirm the real value in the CSV
 
-
+# Schema sent to the model. The enum is built from ModelName, so it cannot drift from validation.
 TOOL_SCHEMA = {
     "name": "get_model_usage",
     "description": (
-        "Retorna o histórico de uso de um modelo Gemini registrado nas chamadas anteriores: número de chamadas, custo médio, latência média e taxa de erro. " 
+        "Retorna o histórico de uso de um modelo Gemini registrado em chamadas anteriores: "
+        "número de chamadas, custo médio, latência média e taxa de erro. "
         "Use quando o usuário perguntar sobre o desempenho ou o custo real de um modelo."
     ),
     "parameters": {
         "type": "object",
         "properties": {
-            "model": {"type": "string", "enum": list(get_args(ModelName))}
+            "model": {"type": "string", "enum": list(get_args(ModelName))},
         },
-        "required": ["model"]
+        "required": ["model"],
     },
 }
 
+
 class GetModelUsageArgs(BaseModel):
+    """Arguments accepted by the get_model_usage tool."""
+
     model: ModelName
 
 
-def validate_arguments(data: dict):
+def validate_arguments(data: dict) -> tuple[GetModelUsageArgs | None, dict | None]:
+    """Validate raw arguments. Returns (args, None) on success or (None, error_dict) on failure."""
     try:
         return GetModelUsageArgs(**data), None
     except ValidationError as exc:
         first = exc.errors()[0]
-        field = str(first["loc"][0] if first["loc"] else "unknown")
+        field = str(first["loc"][0]) if first["loc"] else "unknown"
         code = ERROR_CODES.get(first["type"], "invalid_argument")
-        return None, {"error": code, "field": field} 
+        return None, {"error": code, "field": field}
 
 
 def get_model_usage(arguments: dict, data_file: Path = DATA_FILE) -> dict:
+    """Pure function: aggregates the CSV history for one model. Never raises."""
     args, error = validate_arguments(arguments)
     if error:
         return error
 
     try:
-        with DATA_FILE.open(newline="", encoding="utf-8") as f:
+        with data_file.open(newline="", encoding="utf-8") as f:
             rows = [r for r in csv.DictReader(f) if r["model"] == args.model]
-    
+
         if not rows:
             return {"error": "no_data", "field": "model"}
 
