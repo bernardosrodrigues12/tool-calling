@@ -2,7 +2,7 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, ValidationError
 
-ModelName = Literal["model-a", "model-b"]
+ModelName = Literal["gemini-3.5-flash", "gemini-3.5-flash-lite"]
 
 MAX_TOKENS = 100_000
 COST_PER_TOKEN_USD = 0.000002
