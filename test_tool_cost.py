@@ -2,7 +2,7 @@ from tool_cost import get_model_cost
 
 
 def test_valid_call():
-    result = get_model_cost({"model": "model-a", "tokens": 1000})
+    result = get_model_cost({"model": "gemini-3.5-flash", "tokens": 1000})
     assert result["success"] is True
 
 
@@ -12,12 +12,12 @@ def test_missing_required_field():
 
 
 def test_wrong_type():
-    result = get_model_cost({"model": "model-a", "tokens": "thousand"})
+    result = get_model_cost({"model": "gemini-3.5-flash", "tokens": "thousand"})
     assert result == {"error": "invalid_type", "field": "tokens"}
 
 
 def test_value_out_of_range():
-    result = get_model_cost({"model": "model-a", "tokens": 0})
+    result = get_model_cost({"model": "gemini-3.5-flash", "tokens": 0})
     assert result == {"error": "out_of_range", "field": "tokens"}
 
 
@@ -27,11 +27,11 @@ def test_unknown_option():
 
 
 def test_success_returns_cost():
-    result = get_model_cost({"model": "model-b", "tokens": 100_000})
+    result = get_model_cost({"model": "gemini-3.5-flash-lite", "tokens": 100_000})
     assert result["success"] is True
     assert result["cost_usd"] == 0.2
 
 
 def test_value_above_upper_bound():
-    result = get_model_cost({"model": "model-b", "tokens": 500_000})
+    result = get_model_cost({"model": "gemini-3.5-flash-lite", "tokens": 500_000})
     assert result == {"error": "out_of_range", "field": "tokens"}
