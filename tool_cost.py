@@ -29,7 +29,7 @@ TOOL_SCHEMA = {
             "model": {"type": "string", "enum": list(get_args(ModelName))},
             "tokens": {"type": "integer", "minimum": 1, "maximum": MAX_TOKENS}
         },
-        "required": ["model", "token"],
+        "required": ["model", "tokens"],
     }    
 }
 
