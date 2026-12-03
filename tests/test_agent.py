@@ -1,6 +1,6 @@
 import logging
 
-from agent import MAX_ITERATIONS, TOOLS, run_agent
+from app.agent import MAX_ITERATIONS, TOOLS, run_agent
 
 
 def scripted_model(responses):

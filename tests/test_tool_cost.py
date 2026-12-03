@@ -1,4 +1,4 @@
-from tool_cost import get_model_cost
+from app.tools.tool_cost import get_model_cost
 
 
 def test_valid_call():

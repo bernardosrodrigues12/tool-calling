@@ -1,6 +1,6 @@
 import pytest
 
-from gemini_client import with_retry
+from app.gemini_client import with_retry
 
 
 class Transient(Exception):

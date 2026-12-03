@@ -4,12 +4,12 @@ from typing import get_args
 
 from pydantic import BaseModel, ValidationError
 
-from tool_cost import ERROR_CODES, ModelName
+from app.tools.tool_cost import ERROR_CODES, ModelName
 
-DATA_FILE = Path(__file__).parent / "data" / "cost.csv"
-SUCCESS_STATUS = "ok"  # Assumption: confirm the real value in the CSV
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_FILE = PROJECT_ROOT / "data" / "cost.csv"
+SUCCESS_STATUS = "ok"  
 
-# Schema sent to the model. The enum is built from ModelName, so it cannot drift from validation.
 TOOL_SCHEMA = {
     "name": "get_model_usage",
     "description": (
@@ -28,13 +28,10 @@ TOOL_SCHEMA = {
 
 
 class GetModelUsageArgs(BaseModel):
-    """Arguments accepted by the get_model_usage tool."""
-
     model: ModelName
 
 
 def validate_arguments(data: dict) -> tuple[GetModelUsageArgs | None, dict | None]:
-    """Validate raw arguments. Returns (args, None) on success or (None, error_dict) on failure."""
     try:
         return GetModelUsageArgs(**data), None
     except ValidationError as exc:
@@ -45,7 +42,6 @@ def validate_arguments(data: dict) -> tuple[GetModelUsageArgs | None, dict | Non
 
 
 def get_model_usage(arguments: dict, data_file: Path = DATA_FILE) -> dict:
-    """Pure function: aggregates the CSV history for one model. Never raises."""
     args, error = validate_arguments(arguments)
     if error:
         return error

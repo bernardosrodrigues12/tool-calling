@@ -4,10 +4,11 @@ import time
 from typing import Callable
 from pathlib import Path
 
-from tool_cost import TOOL_SCHEMA as COST_SCHEMA, get_model_cost
-from tool_usage import TOOL_SCHEMA as USAGE_SCHEMA, get_model_usage
+from app.tools.tool_cost import TOOL_SCHEMA as COST_SCHEMA, get_model_cost
+from app.tools.tool_usage import TOOL_SCHEMA as USAGE_SCHEMA, get_model_usage
 
-LOG_DIR = Path(__file__).parent / "logs"
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+LOG_DIR = PROJECT_ROOT / "logs"
 LOG_FILE = LOG_DIR / "agent.log"
 
 logger = logging.getLogger("agent")
@@ -67,7 +68,12 @@ def run_agent(user_message: str, call_model: Callable[[list, list], dict]) -> di
             messages.append({"role": "model_raw", "content": response["raw"]})
 
         result = execute_tool(response["name"], response["arguments"])
-        messages.append({"role": "tool_result", "name": response["name"], "result": result})
+        messages.append({
+                            "role": "tool_result",
+                            "name": response["name"],
+                            "arguments": response["arguments"],
+                            "result": result
+                        })
 
     logger.warning(json.dumps({"error": "max_iterations", "limit": MAX_ITERATIONS}))
     return {"error": "max_iterations", "field": "loop"}
