@@ -1,15 +1,60 @@
+import logging
 import os
+import random
+import time
+from typing import Callable, TypeVar
 
 from dotenv import load_dotenv
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
 from tool_cost import TOOL_SCHEMA as COST_SCHEMA
 from tool_usage import TOOL_SCHEMA as USAGE_SCHEMA
 
 load_dotenv()
 
+logger = logging.getLogger("gemini_client")
+
 MODEL_NAME = "gemini-3.5-flash-lite"
+MAX_ATTEMPTS = 3
+BASE_DELAY_S = 2.0
+
+T = TypeVar("T")
+
+
+class ModelUnavailableError(RuntimeError):
+    """The model kept failing after retries. main.py turns this into a user message."""
+
+
+def is_transient(exc: Exception) -> bool:
+    if isinstance(exc, errors.ServerError):
+        return True
+    if isinstance(exc, errors.ClientError):
+        code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+        return code == 429
+    return False
+
+
+def with_retry(
+    fn: Callable[[], T],
+    should_retry: Callable[[Exception], bool] = is_transient,
+    attempts: int = MAX_ATTEMPTS,
+    base_delay: float = BASE_DELAY_S,
+    sleep: Callable[[float], None] = time.sleep,
+) -> T:
+    for attempt in range(1, attempts + 1):
+        try:
+            return fn()
+        except Exception as exc:
+            if attempt == attempts or not should_retry(exc):
+                raise
+            delay = base_delay * (2 ** (attempt - 1)) + random.uniform(0, 0.5)
+            logger.warning(
+                "model call failed (attempt %d/%d, %s); retrying in %.1fs",
+                attempt, attempts, type(exc).__name__, delay,
+            )
+            sleep(delay)
+    raise RuntimeError("unreachable")
 
 
 def _make_client() -> genai.Client:
@@ -61,13 +106,25 @@ def make_gemini_call_model(schemas: list[dict], model_name: str = MODEL_NAME, cl
     )
 
     def call_model(messages, tools):
-        response = client.models.generate_content(
-            model=model_name,
-            contents=_to_contents(messages),
-            config=config,
-        )
+        contents = _to_contents(messages)
+        try:
+            response = with_retry(
+                lambda: client.models.generate_content(
+                    model=model_name, contents=contents, config=config
+                )
+            )
+        except errors.APIError as exc:
+            logger.error("model call failed permanently: %s", exc)
+            raise ModelUnavailableError(str(exc)) from exc
+
+        if not response.candidates or response.candidates[0].content is None:
+            logger.error("model returned no candidates (possibly blocked)")
+            raise ModelUnavailableError("empty response")
+
         candidate = response.candidates[0].content
         calls = response.function_calls or []
+        if len(calls) > 1:
+            logger.warning("model requested %d tools; executing only the first", len(calls))
         if calls:
             call = calls[0]
             return {
