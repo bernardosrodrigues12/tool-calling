@@ -8,8 +8,8 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
 
-from tool_cost import TOOL_SCHEMA as COST_SCHEMA
-from tool_usage import TOOL_SCHEMA as USAGE_SCHEMA
+from app.tools.tool_cost import TOOL_SCHEMA as COST_SCHEMA
+from app.tools.tool_usage import TOOL_SCHEMA as USAGE_SCHEMA
 
 load_dotenv()
 
